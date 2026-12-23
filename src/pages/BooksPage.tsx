@@ -79,9 +79,11 @@ export function BooksPage({ onNavigate, onOpenAdmin, addToHome = false, openStor
               onClick={onOpenAdmin}
               aria-label="Admin Panel"
               title="Admin Panel"
-              className="pb-glass pb-icon-btn pb-press cursor-pointer"
+              className="pb-glass pb-pill pb-press h-[44px] px-3.5 inline-flex items-center gap-1.5 text-[13px] font-semibold cursor-pointer shrink-0"
+              style={{ color: 'var(--pb-fg)' }}
             >
               <ShieldCheck className="w-[18px] h-[18px]" />
+              <span>Admin</span>
             </button>
           )}
         </div>

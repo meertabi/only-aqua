@@ -12,12 +12,6 @@
  *
  * Storage: local SQLite (fast) + Cloud SQL `p2p_books` (source of truth, survives republish —
  * the table is listed in src/db/schema.ts so publishing never drops it).
- *
- * Reading mode: while a book is open the app goes fully offline. `POST /books/reading {on:true}`
- * marks the user as "reading" so no push notifications (messages / calls) are sent; the flag is
- * cleared by `{on:false}`, by any new WebSocket connection of the user, by the chats app coming to
- * the front (`presence:active`), or when the reader's 3-minute lease is not renewed (4 hours for old
- * clients without the heartbeat).
  */
 import express from 'express';
 import { sql } from 'drizzle-orm';
@@ -31,10 +25,6 @@ const MAX_BOOKS_PER_USER = 3000;
 const MAX_HIGHLIGHTS = 400;
 const MAX_BOOKMARKS = 200;
 const MAX_ITEMS_PER_PUT = 200;
-const READING_TTL_MS = 4 * 60 * 60 * 1000; // old clients (no heartbeat)
-// New readers send {on:true, lease:true} every ~60 s while the book is on screen. If the Books window
-// goes to the background / Recents and the "off" signal is lost, the flag ends by itself quickly.
-const READING_LEASE_MS = 3 * 60 * 1000;
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS p2p_books (
@@ -68,25 +58,6 @@ const PG_DDL = `CREATE TABLE IF NOT EXISTS p2p_books (
   deleted_at bigint,
   CONSTRAINT p2p_books_pkey PRIMARY KEY (user_id, book_hash)
 );`;
-
-// ---------------------------------------------------------------------------
-// Reading mode (no pushes while a book is open)
-// ---------------------------------------------------------------------------
-const readingUntil = new Map<string, number>();
-
-export function isUserReading(userId: string): boolean {
-  const until = readingUntil.get(userId);
-  if (!until) return false;
-  if (until < Date.now()) {
-    readingUntil.delete(userId);
-    return false;
-  }
-  return true;
-}
-
-export function clearUserReading(userId: string): void {
-  readingUntil.delete(userId);
-}
 
 // ---------------------------------------------------------------------------
 // Types + sanitizing
@@ -480,17 +451,6 @@ export function createBooksRouter(): express.Router {
       prefs = await savePrefs(userId, cleanSettings(body.prefs.settings), updatedAt);
     }
     res.json({ books: saved, prefs, serverTime: Date.now() });
-  });
-
-  router.post('/reading', (req: AuthedRequest, res) => {
-    const userId = req.userId!;
-    const body = req.body as { on?: unknown; lease?: unknown } | undefined;
-    if (body?.on === true) {
-      readingUntil.set(userId, Date.now() + (body.lease === true ? READING_LEASE_MS : READING_TTL_MS));
-    } else {
-      readingUntil.delete(userId);
-    }
-    res.json({ ok: true });
   });
 
   return router;

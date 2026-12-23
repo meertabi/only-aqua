@@ -6,7 +6,7 @@
  * page" button bottom-left after a jump. Tap the middle to show/hide the controls, tap the edges
  * or swipe to turn pages. Select text to highlight (6 colours) or add a note.
  *
- * While a book is open the app is fully offline (see lib/books/readingMode.ts).
+ * The app stays fully online while reading (sync, Store, Look Up, and Urdu translation work anytime).
  */
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -43,7 +43,6 @@ import { openBookObject } from '../../lib/books/bookFormats.ts';
 import { openWithRenderer } from '../../lib/books/continuousScroller.ts';
 import { bookOtherLanguages, detectBookLanguage, detectDocLanguage, fontPlanFor } from '../../lib/books/bookLang.ts';
 import { applyFontPlan, preloadFontPlan } from '../../lib/books/bookFonts.ts';
-import { enterReadingMode, exitReadingMode } from '../../lib/books/readingMode.ts';
 import { useBackHandler } from '../../hooks/useBackHandler.ts';
 import {
   type Seg,
@@ -956,8 +955,6 @@ export default function BookReader({ uid, book, coverUrl, originRect, onClose, s
         setToc((obj.toc as TocItem[]) || []);
         setPhase('ready');
         readStartRef.current = Date.now();
-        // Fully offline from here until the book is closed.
-        await enterReadingMode();
         window.setTimeout(() => {
           if (!panelRef.current) setChrome(false);
         }, 2200);
@@ -1009,7 +1006,6 @@ export default function BookReader({ uid, book, coverUrl, originRect, onClose, s
         // ignore
       }
       viewRef.current = null;
-      exitReadingMode();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -1871,9 +1867,6 @@ export default function BookReader({ uid, book, coverUrl, originRect, onClose, s
                         </button>
                       ))}
                   </div>
-                  <p className="text-[12px] text-center" style={{ color: 'var(--pb-fg-2)' }}>
-                    You are offline while reading. Messages and calls arrive when you close the book.
-                  </p>
                 </div>
               )}
             </motion.div>

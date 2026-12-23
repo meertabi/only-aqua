@@ -5,6 +5,7 @@
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { isBooksPath } from './lib/books/booksStandalone.ts';
+import { initNavigation, navigateTo, subscribeNavigation } from './lib/navigation.ts';
 
 const BooksPage = lazy(async () => ({ default: (await import('./pages/BooksPage.tsx')).BooksPage }));
 const AdminPage = lazy(async () => ({ default: (await import('./pages/AdminPage.tsx')).AdminPage }));
@@ -15,24 +16,26 @@ function isAdminRoute(pathname: string): boolean {
 
 export default function App() {
   const [pathname, setPathname] = useState(() =>
-    typeof window !== 'undefined' ? window.location.pathname : '/'
+    typeof window !== 'undefined' ? initNavigation().currentPath : '/'
   );
 
   useEffect(() => {
+    const unsub = subscribeNavigation((snap) => {
+      setPathname(snap.currentPath);
+    });
     const onPop = () => setPathname(window.location.pathname);
     window.addEventListener('popstate', onPop);
-    return () => window.removeEventListener('popstate', onPop);
+    return () => {
+      unsub();
+      window.removeEventListener('popstate', onPop);
+    };
   }, []);
 
   const navigate = useCallback(
     (path: string, opts?: { replace?: boolean; resetStack?: boolean }) => {
       if (typeof window !== 'undefined') {
         const target = path === '/chats' ? '/' : path;
-        if (opts?.replace) {
-          window.history.replaceState({}, '', target);
-        } else if (window.location.pathname !== target) {
-          window.history.pushState({}, '', target);
-        }
+        navigateTo(target, { replace: Boolean(opts?.replace), scrollTop: false });
         setPathname(target.split('?')[0]);
       }
     },
@@ -42,7 +45,7 @@ export default function App() {
   const onBooksNavigate = useCallback(
     (_path: string, _opts?: { replace?: boolean; resetStack?: boolean }) => {
       if (typeof window !== 'undefined' && isBooksPath()) {
-        window.history.replaceState({}, '', '/');
+        navigateTo('/', { replace: true, scrollTop: false });
         setPathname('/');
       }
     },

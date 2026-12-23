@@ -4,7 +4,6 @@
  * settings are sent (about 1–2 KB per book). Never the book file.
  */
 import { apiRequest } from '../api.ts';
-import { isReadingPaused } from './readingMode.ts';
 import {
   type BookBookmark,
   type BookFormat,
@@ -146,12 +145,11 @@ function mergeIntoLocal(
 let syncing: Promise<boolean> | null = null;
 
 /**
- * Pull from the server, merge, then push whatever this device changed. Never runs while reading.
+ * Pull from the server, merge, then push whatever this device changed.
  * Resolves true when the server was reached and everything was saved, false otherwise (changes
  * stay on the device, marked as not yet saved, and are sent on a later try).
  */
 export function syncLibrary(uid: string): Promise<boolean> {
-  if (isReadingPaused()) return Promise.resolve(false);
   if (!navigator.onLine) {
     notifyFailed();
     return Promise.resolve(false);
@@ -214,7 +212,6 @@ export async function hasUnsyncedChanges(uid: string): Promise<boolean> {
 }
 
 export async function pushDirty(uid: string, records?: LocalBook[]): Promise<void> {
-  if (isReadingPaused()) return;
   const all = records ?? (await listAllBookRecords(uid));
   const dirty = all.filter((b) => b.dirty);
   const sendPrefs = prefsDirty();

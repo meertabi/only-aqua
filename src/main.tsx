@@ -24,6 +24,23 @@ import App from './App.tsx';
 // Apply Light / Night / OLED Dark mode before React mounts.
 if (typeof window !== 'undefined') initAppTheme();
 
+// Keep the app fully online: remove any legacy service workers and stale app-shell caches
+// so republished updates always load immediately.
+if (typeof window !== 'undefined') {
+  if ('serviceWorker' in navigator && typeof navigator.serviceWorker.getRegistrations === 'function') {
+    navigator.serviceWorker
+      .getRegistrations()
+      .then((regs) => Promise.all(regs.map((r) => r.unregister())))
+      .catch(() => undefined);
+  }
+  if ('caches' in window && typeof caches.keys === 'function') {
+    caches
+      .keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== 'p2p-books-fonts').map((k) => caches.delete(k))))
+      .catch(() => undefined);
+  }
+}
+
 // Capture books launch mode (home-screen icon vs. opened from chats) before the URL changes.
 if (typeof window !== 'undefined') captureBooksLaunchMode();
 // Apply the P2P Books app identity (own manifest/icon) when on /books.

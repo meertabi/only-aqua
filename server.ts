@@ -163,6 +163,8 @@ async function startServer() {
             base === 'books.webmanifest'
           ) {
             res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+            res.setHeader('Pragma', 'no-cache');
+            res.setHeader('Expires', '0');
           } else if (filePath.includes(`${path.sep}assets${path.sep}`)) {
             res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
             res.setHeader('Vary', 'Accept-Encoding');
@@ -173,6 +175,9 @@ async function startServer() {
       })
     );
     app.get('*', (_req, res) => {
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+      res.setHeader('Pragma', 'no-cache');
+      res.setHeader('Expires', '0');
       res.sendFile(path.resolve(distDir, 'index.html'));
     });
   } else {

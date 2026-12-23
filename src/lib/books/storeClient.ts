@@ -1,14 +1,10 @@
 /**
  * P2P Books — Store client.
  *
- * P2P Books works offline. The Store is the only part that goes online, and only while the Store
- * tab is open: it loads the catalog (books the admin published), covers and — when the user taps
- * GET — the book file. The downloaded book is saved on the device like any other book, so reading
- * it needs no network. Opening a book turns reading mode on (readingMode.ts), which aborts every
- * Store request still running: the app is offline at once.
+ * Loads the catalog (books the admin published), covers and — when the user taps
+ * GET — the book file. The app stays fully online at all times including while reading.
  */
 import { getAuthToken } from '../api.ts';
-import { isReadingPaused, onReadingModeChange } from './readingMode.ts';
 
 export interface StoreCategory {
   id: string;
@@ -52,22 +48,9 @@ const OWNED_KEY = 'p2p_books_store_owned_v1';
 const WANT_KEY = 'p2p_books_store_want_v1';
 const WANT_TIP_KEY = 'p2p_books_store_want_tip_v1';
 
-// Every Store request uses one of these controllers, so reading mode can stop them all at once.
 const live = new Set<AbortController>();
-let readingHooked = false;
-
-function hookReadingMode(): void {
-  if (readingHooked) return;
-  readingHooked = true;
-  onReadingModeChange((paused) => {
-    if (!paused) return;
-    for (const c of Array.from(live)) c.abort();
-    live.clear();
-  });
-}
 
 function track(signal?: AbortSignal): AbortController {
-  hookReadingMode();
   const c = new AbortController();
   if (signal) {
     if (signal.aborted) c.abort();
@@ -117,7 +100,6 @@ function saveCatalog(c: StoreCatalog, etag: string): void {
 }
 
 export async function fetchCatalog(): Promise<StoreCatalog> {
-  if (isReadingPaused()) throw new StoreOfflineError('Offline while reading.');
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     throw new StoreOfflineError('You’re offline. Connect to the internet to browse the Store.');
   }
@@ -173,7 +155,6 @@ export async function downloadStoreBook(
   onProgress: (pct: number) => void,
   signal?: AbortSignal
 ): Promise<File> {
-  if (isReadingPaused()) throw new StoreOfflineError('Offline while reading.');
   const c = track(signal);
   try {
     let res: Response;
@@ -226,7 +207,7 @@ export async function downloadStoreBook(
 
 /** The Store cover as a Blob (for the library tile). Usually comes straight from the cache. */
 export async function fetchStoreCover(b: StoreBook): Promise<Blob | null> {
-  if (!b.coverUrl || isReadingPaused()) return null;
+  if (!b.coverUrl) return null;
   const c = track();
   try {
     const res = await fetch(b.coverUrl, { signal: c.signal });

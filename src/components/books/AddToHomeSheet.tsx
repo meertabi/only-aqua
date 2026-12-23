@@ -120,7 +120,7 @@ export default function AddToHomeSheet({ onClose, showToast }: Props) {
           <div className="min-w-0 flex-1">
             <p className="font-bold text-[17px]">Add P2P Books to Home Screen</p>
             <p className="text-[13px]" style={{ color: 'var(--pb-fg-2)' }}>
-              Opens your library directly. Works offline — even when the website is down.
+              Opens your library directly and stays up to date online.
             </p>
           </div>
           <button type="button" aria-label="Close" onClick={onClose} className="pb-icon-btn pb-press shrink-0">

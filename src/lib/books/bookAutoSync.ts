@@ -7,12 +7,10 @@
  * later:
  *   - when the browser comes back online,
  *   - when the app comes back to the screen,
- *   - when a book is closed (reading mode ends),
  *   - and on a slowly growing timer (20 s → 10 min) while something is still waiting.
  * Nothing runs when nothing is waiting. Started once per signed-in user (App.tsx).
  */
 import { SYNC_DONE, SYNC_FAILED, hasUnsyncedChanges, syncLibrary } from './bookSync.ts';
-import { isReadingPaused, onReadingModeChange } from './readingMode.ts';
 
 const MIN_DELAY = 20_000;
 const MAX_DELAY = 10 * 60_000;
@@ -38,7 +36,6 @@ export function startBooksAutoSync(uid: string): () => void {
 
   const attempt = async (_reason: string) => {
     if (stopped || running) return;
-    if (isReadingPaused()) return; // retried when the book closes
     running = true;
     try {
       if (!(await hasUnsyncedChanges(uid))) {
@@ -83,9 +80,6 @@ export function startBooksAutoSync(uid: string): () => void {
     window.clearTimeout(timer);
     delay = MIN_DELAY;
   };
-  const offReading = onReadingModeChange((paused) => {
-    if (!paused) soon(2500)();
-  });
 
   window.addEventListener('online', onOnline);
   document.addEventListener('visibilitychange', onVisible);
@@ -102,7 +96,6 @@ export function startBooksAutoSync(uid: string): () => void {
     document.removeEventListener('visibilitychange', onVisible);
     window.removeEventListener(SYNC_FAILED, onFailed);
     window.removeEventListener(SYNC_DONE, onDone);
-    offReading();
     if (activeUid === uid) {
       activeUid = null;
       stopCurrent = null;

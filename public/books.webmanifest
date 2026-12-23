@@ -2,7 +2,7 @@
   "id": "/books",
   "name": "P2P Books",
   "short_name": "Books",
-  "description": "Your books, on your device. Works offline.",
+  "description": "Your online e-book library and reader.",
   "start_url": "/books?source=books-app",
   "scope": "/books",
   "display": "standalone",

@@ -6,8 +6,7 @@
  *              author ›, a full-width GET / READ button, "⊕ Want to Read", Publisher Description,
  *              a sideways Information row (Genre, Released, Length, Language, Publisher, Size) and
  *              More in Series / More by the author / More in the category.
- * Only this tab is online. GET downloads the file into the library on this device; READ opens the
- * book and the app goes offline at once (reading mode).
+ * GET downloads the file into the library on this device; the app stays fully online while reading.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useDragControls } from 'motion/react';
@@ -29,7 +28,6 @@ import {
 } from 'lucide-react';
 import type { LocalBook } from '../../lib/books/bookStore.ts';
 import { BookImportError } from '../../lib/books/bookSync.ts';
-import { isReadingPaused } from '../../lib/books/readingMode.ts';
 import { orderVolumes, seriesKey, volumeMap } from '../../lib/books/volumes.ts';
 import {
   type StoreBook,
@@ -82,7 +80,6 @@ export function useBookStore(params: {
   }, [userId]);
 
   const refresh = useCallback(async () => {
-    if (isReadingPaused()) return;
     setStatus('loading');
     try {
       const c = await fetchCatalog();
@@ -151,7 +148,7 @@ export function useBookStore(params: {
         return rec;
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') {
-          if (!isReadingPaused()) showToast('Download cancelled', 'info');
+          showToast('Download cancelled', 'info');
         } else {
           showToast(
             err instanceof BookImportError || err instanceof Error ? err.message : 'The download failed. Please try again.',
@@ -467,7 +464,7 @@ export function StoreHome({ store, onOpen }: { store: BookStoreApi; onOpen: (b: 
         )
       )}
       <p className="text-[11px] text-center mt-10" style={{ color: 'var(--pb-fg-2)' }}>
-        Downloaded books stay on this device and open offline.
+        Downloaded books stay on this device for fast opening.
       </p>
     </div>
   );
@@ -744,7 +741,7 @@ export function StoreDetail({
             </div>
             {state.kind === 'get' && (
               <p className="text-[12px] mt-3" style={{ color: 'var(--pb-fg-2)' }}>
-                Free · saved on this device · reads offline
+                Free · saved on this device
               </p>
             )}
           </div>
