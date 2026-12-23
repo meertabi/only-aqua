@@ -42,6 +42,7 @@ import {
   updateBook,
 } from '../../lib/books/bookStore.ts';
 import { naturalCompare, orderVolumes } from '../../lib/books/volumes.ts';
+import { enterDeviceFullscreen, exitDeviceFullscreen } from '../../lib/books/deviceFullscreen.ts';
 import {
   BookImportError,
   LIBRARY_CHANGED,
@@ -218,6 +219,7 @@ export default function P2PBooks({
 
   const openReader = useCallback(
     (b: LocalBook, el?: HTMLElement | null) => {
+      enterDeviceFullscreen();
       const rect = el?.querySelector('.pb-cover')?.getBoundingClientRect() || el?.getBoundingClientRect() || null;
       if (!b.hasFile) {
         void hasStoredFile(userId, b.hash).then((exists) => {
@@ -228,6 +230,7 @@ export default function P2PBooks({
             setReading({ book: healed, rect });
             return;
           }
+          exitDeviceFullscreen();
           attachForRef.current = b;
           showToast('Add this book’s file from this device to continue where you left off.', 'info');
           fileRef.current?.click();
@@ -395,6 +398,7 @@ export default function P2PBooks({
     }
   }, [initialStoreBookId, showToast, store.catalog, store.status, tab]);
   const readStoreBook = useCallback((b: LocalBook) => {
+    enterDeviceFullscreen();
     setStoreBook(null);
     setReading({ book: b, rect: null });
   }, []);
@@ -415,6 +419,7 @@ export default function P2PBooks({
   };
 
   const closeReader = useCallback(() => {
+    exitDeviceFullscreen();
     setReading(null);
     void reload();
     // The socket reconnects instantly on close; push the new position right after.

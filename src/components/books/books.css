@@ -24,6 +24,10 @@
   font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   overscroll-behavior: contain;
 }
+html.pb-immersive-reading,
+body.pb-immersive-reading {
+  overscroll-behavior: none;
+}
 .dark .pb-root,
 .pb-root.pb-dark {
   --pb-fg: #f5f7fb;

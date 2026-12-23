@@ -20,6 +20,8 @@ import {
   Languages,
   List,
   Loader2,
+  Maximize2,
+  Minimize2,
   MoreHorizontal,
   Search,
   StickyNote,
@@ -43,6 +45,16 @@ import { openBookObject } from '../../lib/books/bookFormats.ts';
 import { openWithRenderer } from '../../lib/books/continuousScroller.ts';
 import { bookOtherLanguages, detectBookLanguage, detectDocLanguage, fontPlanFor } from '../../lib/books/bookLang.ts';
 import { applyFontPlan, preloadFontPlan } from '../../lib/books/bookFonts.ts';
+import {
+  enterDeviceFullscreen,
+  exitDeviceFullscreen,
+  isDeviceFullscreen,
+  isFullscreenSupported,
+  onDeviceFullscreenChange,
+  restoreReaderThemeColor,
+  syncReaderThemeColor,
+  toggleDeviceFullscreen,
+} from '../../lib/books/deviceFullscreen.ts';
 import { useBackHandler } from '../../hooks/useBackHandler.ts';
 import {
   type Seg,
@@ -165,6 +177,8 @@ export default function BookReader({ uid, book, coverUrl, originRect, onClose, s
   const [noteFor, setNoteFor] = useState<{ id: string; text: string } | null>(null);
   const [lookupWord, setLookupWord] = useState<string | null>(null);
   const [translateText, setTranslateText] = useState<string | null>(null);
+  const [fullscreen, setFullscreen] = useState<boolean>(() => isDeviceFullscreen());
+  const canFullscreen = useMemo(() => isFullscreenSupported(), []);
   const [scrub, setScrub] = useState<number | null>(null);
   const [backTo, setBackTo] = useState<number | null>(null);
   const lastNavCfiRef = useRef<string | null>(null);
@@ -268,6 +282,23 @@ export default function BookReader({ uid, book, coverUrl, originRect, onClose, s
       return next;
     });
   };
+
+  // Sync mobile browser status/nav bar tint with the active reading page color.
+  useEffect(() => {
+    syncReaderThemeColor(theme.bg);
+  }, [theme.bg]);
+
+  // Enter immersive fullscreen on mount (hides device navigation bars) and restore on unmount.
+  useEffect(() => {
+    enterDeviceFullscreen();
+    setFullscreen(isDeviceFullscreen());
+    const offFs = onDeviceFullscreenChange((on) => setFullscreen(on));
+    return () => {
+      offFs();
+      exitDeviceFullscreen();
+      restoreReaderThemeColor();
+    };
+  }, []);
 
   // Follow the app's light/dark switch and prefs synced from another device.
   useEffect(() => {
@@ -560,6 +591,8 @@ export default function BookReader({ uid, book, coverUrl, originRect, onClose, s
   const close = useCallback(async () => {
     if (closingRef.current) return;
     closingRef.current = true;
+    exitDeviceFullscreen();
+    restoreReaderThemeColor();
     if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
     await persist();
     onClose();
@@ -1477,6 +1510,20 @@ export default function BookReader({ uid, book, coverUrl, originRect, onClose, s
                 {it.icon}
               </button>
             ))}
+            {canFullscreen && (
+              <button
+                type="button"
+                className="pb-row pb-press justify-between font-medium"
+                onClick={() => {
+                  toggleDeviceFullscreen();
+                  setPanel(null);
+                  setChrome(false);
+                }}
+              >
+                {fullscreen ? 'Exit Full Screen' : 'Full Screen'}
+                {fullscreen ? <Minimize2 className="w-[18px] h-[18px]" /> : <Maximize2 className="w-[18px] h-[18px]" />}
+              </button>
+            )}
           </motion.div>
         )}
       </AnimatePresence>
