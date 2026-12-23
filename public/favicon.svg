@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="p2pBg" x1="48" y1="32" x2="464" y2="480" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#05C49B"/>
+      <stop offset="52%" stop-color="#00A884"/>
+      <stop offset="100%" stop-color="#006E58"/>
+    </linearGradient>
+    <radialGradient id="p2pGlow" cx="0.28" cy="0.22" r="0.72">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="p2pShield" x1="160" y1="120" x2="356" y2="392" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#ECFDF5"/>
+    </linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#p2pBg)"/>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#p2pGlow)"/>
+  <rect x="22" y="22" width="468" height="468" rx="106" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="6"/>
+  <!-- Outer subtle security ring -->
+  <circle cx="256" cy="256" r="176" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="4"/>
+  <!-- Trusted chat bubble with integrated bottom-left tail -->
+  <path
+    d="M180 128H332C372.869 128 406 161.131 406 202V298C406 338.869 372.869 372 332 372H224L142 414C135.4 417.3 128 412.5 128 405.1V330C114.2 315.4 106 295.7 106 274V202C106 161.131 139.131 128 180 128Z"
+    fill="url(#p2pShield)"
+  />
+  <!-- Precision E2EE padlock inside bubble -->
+  <path
+    d="M216 232V208C216 185.909 233.909 168 256 168C278.091 168 296 185.909 296 208V232"
+    stroke="#008069"
+    stroke-width="22"
+    stroke-linecap="round"
+  />
+  <rect x="192" y="226" width="128" height="104" rx="26" fill="#008069"/>
+  <!-- Verified trust checkmark inside lock -->
+  <path
+    d="M230 279L248 297L284 260"
+    stroke="#FFFFFF"
+    stroke-width="18"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+</svg>

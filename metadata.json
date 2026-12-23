@@ -1,0 +1,6 @@
+{
+  "name": "P2P Books",
+  "description": "Standalone e-book library and offline reader supporting EPUB, PDF, MOBI, AZW3, FB2, CBZ, and TXT with highlights, bookmarks, multilingual fonts, and cloud sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

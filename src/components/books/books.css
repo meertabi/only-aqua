@@ -1,0 +1,599 @@
+/* ========================================================================== */
+/* P2P Books — "liquid water glass" look (Apple Books inspired)               */
+/* All classes are prefixed `pb-` and only used inside the Books screens.     */
+/* ========================================================================== */
+/* Inside @layer components so Tailwind utility classes on the same element (absolute, h-11, …) win. */
+@layer components {
+
+.pb-root {
+  --pb-fg: #0b1220;
+  --pb-fg-2: rgba(15, 23, 42, 0.62);
+  --pb-accent: #0a84ff;
+  --pb-green: #21c063;
+  --pb-glass-bg: linear-gradient(145deg, rgba(255, 255, 255, 0.58), rgba(255, 255, 255, 0.22));
+  --pb-glass-border: rgba(255, 255, 255, 0.6);
+  --pb-glass-shadow: 0 10px 34px -12px rgba(15, 40, 70, 0.35);
+  --pb-glass-inner: inset 0 1px 0 rgba(255, 255, 255, 0.85), inset 0 -1px 0 rgba(255, 255, 255, 0.18);
+  --pb-sheet-bg: rgba(250, 252, 255, 0.78);
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  color: var(--pb-fg);
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  overscroll-behavior: contain;
+}
+.dark .pb-root,
+.pb-root.pb-dark {
+  --pb-fg: #f5f7fb;
+  --pb-fg-2: rgba(226, 232, 240, 0.62);
+  --pb-glass-bg: linear-gradient(145deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.05));
+  --pb-glass-border: rgba(255, 255, 255, 0.16);
+  --pb-glass-shadow: 0 14px 40px -12px rgba(0, 0, 0, 0.7);
+  --pb-glass-inner: inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 -1px 0 rgba(255, 255, 255, 0.04);
+  --pb-sheet-bg: rgba(22, 26, 34, 0.74);
+}
+
+/* ---- liquid water background ---- */
+.pb-water {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, #eaf6ff 0%, #f4f9fb 46%, #eef3f8 100%);
+  overflow: hidden;
+}
+.dark .pb-water {
+  background: linear-gradient(180deg, #06121c 0%, #081019 50%, #05090f 100%);
+}
+.oled .pb-root {
+  --pb-fg: #ffffff;
+  --pb-fg-2: rgba(255, 255, 255, 0.62);
+  --pb-glass-bg: linear-gradient(145deg, rgba(28, 28, 30, 0.88), rgba(10, 10, 12, 0.82));
+  --pb-glass-border: rgba(255, 255, 255, 0.14);
+  --pb-glass-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.95);
+  --pb-glass-inner: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 -1px 0 rgba(255, 255, 255, 0.04);
+  --pb-sheet-bg: rgba(12, 12, 14, 0.94);
+  background: #000000;
+}
+.oled .pb-water {
+  background: #000000;
+}
+.oled .pb-water i {
+  display: none;
+}
+.pb-water i {
+  position: absolute;
+  border-radius: 9999px;
+  will-change: transform;
+  pointer-events: none;
+}
+.pb-water i:nth-child(1) {
+  width: 80vmax; height: 80vmax; left: -30vmax; top: -40vmax;
+  background: radial-gradient(circle, rgba(64, 170, 255, 0.34), rgba(64, 170, 255, 0) 62%);
+  animation: pb-drift-a 26s ease-in-out infinite alternate;
+}
+.pb-water i:nth-child(2) {
+  width: 70vmax; height: 70vmax; right: -30vmax; top: 10vh;
+  background: radial-gradient(circle, rgba(33, 192, 99, 0.24), rgba(33, 192, 99, 0) 62%);
+  animation: pb-drift-b 32s ease-in-out infinite alternate;
+}
+.pb-water i:nth-child(3) {
+  width: 64vmax; height: 64vmax; left: 0; bottom: -40vmax;
+  background: radial-gradient(circle, rgba(140, 120, 255, 0.2), rgba(140, 120, 255, 0) 62%);
+  animation: pb-drift-c 38s ease-in-out infinite alternate;
+}
+.dark .pb-water i:nth-child(1) { background: radial-gradient(circle, rgba(10, 132, 255, 0.32), rgba(10, 132, 255, 0) 62%); }
+.dark .pb-water i:nth-child(2) { background: radial-gradient(circle, rgba(0, 168, 132, 0.3), rgba(0, 168, 132, 0) 62%); }
+.dark .pb-water i:nth-child(3) { background: radial-gradient(circle, rgba(94, 92, 230, 0.26), rgba(94, 92, 230, 0) 62%); }
+/* The moving water forces the GPU to redraw every frame. Behind the open reader nobody can see it, and
+   under a big glass sheet every one of those frames also re-blurs the whole sheet (the 10–15 fps drop in
+   "Themes & Settings"). So: no water while a book is open, and still water while a sheet is open. */
+.pb-root.pb-reading > .pb-water { display: none; }
+.pb-root.pb-calm > .pb-water i { animation-play-state: paused; }
+@keyframes pb-drift-a { to { transform: translate3d(12vmax, 8vmax, 0) scale(1.08); } }
+@keyframes pb-drift-b { to { transform: translate3d(-10vmax, 12vmax, 0) scale(0.94); } }
+@keyframes pb-drift-c { to { transform: translate3d(8vmax, -10vmax, 0) scale(1.1); } }
+
+/* ---- glass material ---- */
+.pb-glass {
+  position: relative;
+  isolation: isolate;
+  background: var(--pb-glass-bg);
+  -webkit-backdrop-filter: blur(22px) saturate(185%);
+  backdrop-filter: blur(22px) saturate(185%);
+  border: 1px solid var(--pb-glass-border);
+  box-shadow: var(--pb-glass-inner), var(--pb-glass-shadow);
+}
+/* specular rim, brighter at the top-left like real curved glass */
+.pb-glass::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.1) 38%,
+      rgba(255, 255, 255, 0) 62%, rgba(255, 255, 255, 0.45));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0.85;
+}
+.dark .pb-glass::before,
+.pb-dark .pb-glass::before { opacity: 0.4; }
+.pb-glass-strong { background: var(--pb-sheet-bg); }
+
+/* Liquid Glass turned off / weak devices: solid, fast surfaces */
+.pb-root.pb-solid .pb-glass {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: rgba(255, 255, 255, 0.96);
+}
+.dark .pb-root.pb-solid .pb-glass,
+.pb-root.pb-solid.pb-dark .pb-glass { background: rgba(30, 32, 38, 0.97); }
+.pb-root.pb-solid .pb-water i { animation: none; }
+@media (prefers-reduced-transparency: reduce) {
+  .pb-glass { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--pb-sheet-bg); }
+}
+
+/* ---- springy press, like a drop of water ---- */
+.pb-press {
+  transition: transform 0.38s cubic-bezier(0.3, 1.6, 0.5, 1), background-color 0.2s, opacity 0.2s;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+}
+.pb-press:active { transform: scale(0.93); }
+.pb-press:focus-visible { outline: 2px solid var(--pb-accent); outline-offset: 2px; }
+
+.pb-icon-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--pb-fg);
+  flex: none;
+}
+.pb-pill { border-radius: 9999px; }
+
+/* ---- tab bar ---- */
+.pb-tabbar {
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 9999px;
+}
+.pb-tab {
+  position: relative;
+  min-width: 84px;
+  height: 52px;
+  padding: 0 14px;
+  border-radius: 9999px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--pb-fg-2);
+}
+.pb-tab.is-on { color: var(--pb-accent); }
+.pb-tab-bubble {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: rgba(118, 118, 128, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  z-index: -1;
+}
+.dark .pb-tab-bubble { background: rgba(255, 255, 255, 0.12); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15); }
+
+/* ---- covers ---- */
+.pb-cover {
+  position: relative;
+  aspect-ratio: 2 / 3;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #d9dee6;
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.08), 0 10px 24px -10px rgba(0, 0, 0, 0.45);
+}
+.pb-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* page edge + spine light, makes a flat image read as a book */
+.pb-cover::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.22) 0, rgba(255, 255, 255, 0.18) 1.6%, rgba(0, 0, 0, 0.06) 3.4%,
+      rgba(255, 255, 255, 0) 7%), linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0) 30%);
+  pointer-events: none;
+}
+.pb-cover.is-missing img,
+.pb-cover.is-missing .pb-gen-cover { filter: grayscale(0.6) opacity(0.55); }
+.pb-gen-cover {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 12% 10%;
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+.pb-gen-cover b {
+  font-family: ui-serif, 'Iowan Old Style', Georgia, serif;
+  font-size: clamp(12px, 1.9vw + 6px, 20px);
+  line-height: 1.15;
+  font-weight: 700;
+  display: -webkit-box;
+  -webkit-line-clamp: 5;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+.pb-gen-cover small { font-size: 11px; opacity: 0.88; font-weight: 600; }
+
+.pb-badge-new {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #fff;
+  background: var(--pb-accent);
+  border-radius: 9999px;
+  padding: 1px 7px;
+}
+
+.pb-scroll { overflow-y: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.pb-scroll::-webkit-scrollbar { display: none; }
+.pb-hscroll { overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; }
+.pb-hscroll::-webkit-scrollbar { display: none; }
+.pb-hscroll > * { scroll-snap-align: start; }
+
+.pb-input {
+  width: 100%;
+  height: 40px;
+  border-radius: 12px;
+  padding: 0 12px 0 36px;
+  font-size: 15px;
+  color: var(--pb-fg);
+  background: rgba(118, 118, 128, 0.14);
+  border: 0;
+  outline: none;
+}
+.pb-input::placeholder { color: var(--pb-fg-2); }
+.dark .pb-input, .pb-dark .pb-input { background: rgba(118, 118, 128, 0.26); }
+
+.pb-chip {
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 9999px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--pb-fg);
+  background: rgba(118, 118, 128, 0.14);
+}
+.pb-chip.is-on { background: var(--pb-fg); color: #fff; }
+.dark .pb-chip.is-on, .pb-dark .pb-chip.is-on { color: #000; }
+
+/* ---- reader ---- */
+.pb-reader {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  transition: background-color 0.35s ease, color 0.35s ease;
+}
+.pb-reader foliate-view {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+.pb-chrome {
+  transition: opacity 0.28s ease, transform 0.42s cubic-bezier(0.25, 1.25, 0.4, 1);
+  will-change: opacity, transform;
+}
+.pb-chrome.is-hidden { opacity: 0; pointer-events: none; }
+.pb-chrome-top.is-hidden { transform: translateY(-14px) scale(0.96); }
+.pb-chrome-bottom.is-hidden { transform: translateY(14px) scale(0.96); }
+
+.pb-reader .pb-glass { color: var(--pb-fg); }
+
+.pb-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 28px;
+  background: transparent;
+  touch-action: none;
+}
+.pb-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, var(--pb-fg) var(--pb-fill, 0%), rgba(127, 127, 127, 0.3) var(--pb-fill, 0%));
+}
+.pb-range::-moz-range-track { height: 4px; border-radius: 9999px; background: rgba(127, 127, 127, 0.3); }
+.pb-range::-moz-range-progress { height: 4px; border-radius: 9999px; background: var(--pb-fg); }
+.pb-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 22px;
+  height: 22px;
+  margin-top: -9px;
+  border-radius: 9999px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3), inset 0 0 0 0.5px rgba(0, 0, 0, 0.08);
+}
+.pb-range::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 9999px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+.pb-sheet {
+  border-radius: 28px;
+  max-height: min(78vh, 720px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  will-change: transform;
+  contain: layout paint;
+}
+/* Long tables of contents / many highlights: rows outside the visible part are not laid out or
+   painted until scrolled to, so the sheet opens at once even for books with hundreds of chapters. */
+.pb-sheet .pb-scroll > .pb-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 48px;
+}
+.pb-row {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px;
+  font-size: 15px;
+  width: 100%;
+  text-align: left;
+}
+.pb-row + .pb-row { border-top: 0.5px solid rgba(127, 127, 127, 0.22); }
+.pb-seg {
+  display: flex;
+  padding: 3px;
+  border-radius: 12px;
+  background: rgba(118, 118, 128, 0.16);
+}
+.pb-seg button {
+  flex: 1;
+  height: 32px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--pb-fg);
+}
+.pb-seg button.is-on { background: rgba(255, 255, 255, 0.9); color: #000; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12); }
+.dark .pb-seg button.is-on, .pb-dark .pb-seg button.is-on { background: rgba(99, 99, 102, 0.9); color: #fff; }
+
+.pb-switch {
+  width: 51px;
+  height: 31px;
+  border-radius: 9999px;
+  background: rgba(120, 120, 128, 0.32);
+  position: relative;
+  flex: none;
+  transition: background-color 0.25s;
+}
+.pb-switch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 27px;
+  height: 27px;
+  border-radius: 9999px;
+  background: #fff;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.15), 0 1px 1px rgba(0, 0, 0, 0.16);
+  transition: transform 0.35s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.pb-switch.is-on { background: #34c759; }
+.pb-switch.is-on::after { transform: translateX(20px); }
+
+.pb-swatch {
+  height: 74px;
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border: 2px solid transparent;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15), inset 0 0 0 0.5px rgba(0, 0, 0, 0.12);
+}
+.pb-swatch.is-on { border-color: var(--pb-accent); }
+.pb-swatch span { font-size: 22px; line-height: 1; }
+.pb-swatch small { font-size: 11px; font-weight: 600; }
+
+.pb-dot {
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  box-shadow: inset 0 0 0 1.5px rgba(0, 0, 0, 0.12);
+  flex: none;
+}
+.pb-dot.is-on { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--pb-accent); }
+
+.pb-search-hit mark {
+  background: rgba(255, 214, 10, 0.55);
+  color: inherit;
+  border-radius: 3px;
+  padding: 0 1px;
+}
+
+@keyframes pb-fade-in { from { opacity: 0; } to { opacity: 1; } }
+.pb-fade-in { animation: pb-fade-in 0.35s ease both; }
+@keyframes pb-spin { to { transform: rotate(360deg); } }
+.pb-spin { animation: pb-spin 0.9s linear infinite; }
+
+/* PDFs in dark themes: invert the page (images keep their hue) */
+.pb-invert foliate-view::part(filter) { filter: invert(0.92) hue-rotate(180deg); }
+
+/* ---- R48: Store (Apple Books "Book Store" + book page) ---- */
+.pb-serif { font-family: 'New York', ui-serif, 'Iowan Old Style', 'Charter', Georgia, 'Times New Roman', serif; }
+.pb-store-title {
+  font-family: 'New York', ui-serif, 'Iowan Old Style', 'Charter', Georgia, serif;
+  font-size: 34px;
+  line-height: 1.05;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+/* category names are always shown in full: the chip grows and wraps, never cuts the text */
+.pb-chip.pb-chip-wrap {
+  height: auto;
+  min-height: 32px;
+  padding: 6px 14px;
+  line-height: 1.3;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+  max-width: 100%;
+}
+.pb-skel { background: rgba(127, 127, 127, 0.16); animation: pb-fade-in 0.9s ease-in-out infinite alternate; }
+.pb-store-feature {
+  width: min(86vw, 440px);
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding: 16px;
+  border-radius: 22px;
+  box-shadow: 0 12px 30px -14px rgba(0, 0, 0, 0.55);
+}
+.pb-store-sheet {
+  border-radius: 14px 14px 0 0;
+  overflow: hidden;
+  background: #fff;
+  color: var(--pb-fg);
+  box-shadow: 0 -10px 40px -10px rgba(0, 0, 0, 0.35);
+}
+.dark .pb-store-sheet, .pb-dark .pb-store-sheet { background: #1c1c1e; }
+.pb-grabber { width: 38px; height: 5px; border-radius: 9999px; background: rgba(127, 127, 127, 0.45); }
+.pb-store-round {
+  width: 32px;
+  height: 32px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--pb-fg);
+  background: rgba(118, 118, 128, 0.2);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+/* the book's own colour fades in behind the cover, like Apple's product page */
+.pb-store-hero {
+  background: linear-gradient(180deg, rgba(127, 127, 127, 0.16), transparent);
+  background: linear-gradient(180deg,
+      color-mix(in srgb, var(--pb-tint) 42%, transparent) 0,
+      color-mix(in srgb, var(--pb-tint) 14%, transparent) 55%,
+      transparent 100%);
+}
+.pb-store-hero-cover {
+  width: min(200px, 52vw);
+  border-radius: 4px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.12), 0 24px 44px -16px rgba(0, 0, 0, 0.6);
+}
+.pb-store-series {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: var(--pb-fg-2);
+  overflow-wrap: anywhere;
+}
+.pb-store-dots {
+  width: 32px;
+  height: 32px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--pb-fg);
+  color: #fff;
+}
+.dark .pb-store-dots, .pb-dark .pb-store-dots { color: #000; }
+/* GET / READ: full-width black pill (white in dark mode) */
+.pb-store-primary {
+  width: 100%;
+  height: 50px;
+  border-radius: 9999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background: var(--pb-fg);
+  color: #fff;
+}
+.dark .pb-store-primary, .pb-dark .pb-store-primary { color: #000; }
+.pb-store-secondary {
+  width: 100%;
+  height: 44px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--pb-fg);
+  background: rgba(118, 118, 128, 0.14);
+  border: 1px solid rgba(118, 118, 128, 0.28);
+}
+.pb-store-secondary.is-on { color: var(--pb-accent); }
+.pb-store-info {
+  flex: none;
+  min-width: 108px;
+  max-width: 160px;
+  padding: 2px 14px;
+  text-align: center;
+}
+.pb-store-info:first-child { padding-left: 0; }
+.pb-store-info.has-line { border-left: 1px solid rgba(127, 127, 127, 0.25); }
+.pb-store-info-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--pb-fg-2);
+}
+.pb-store-info-value {
+  height: 34px;
+  margin-top: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 21px;
+  font-weight: 700;
+  color: var(--pb-fg-2);
+}
+.pb-store-info-sub {
+  font-size: 12px;
+  color: var(--pb-fg-2);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+}
+/* three tabs + the + button on narrow phones */
+@media (max-width: 380px) {
+  .pb-tab { min-width: 70px; padding: 0 10px; }
+}
+
+} /* @layer components */

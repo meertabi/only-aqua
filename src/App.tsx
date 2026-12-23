@@ -1,0 +1,68 @@
+/**
+ * P2P Books — standalone app shell.
+ * Routes `/khuljasimsim` to the Admin Panel and everything else to BooksPage.
+ */
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
+import { isBooksPath } from './lib/books/booksStandalone.ts';
+
+const BooksPage = lazy(async () => ({ default: (await import('./pages/BooksPage.tsx')).BooksPage }));
+const AdminPage = lazy(async () => ({ default: (await import('./pages/AdminPage.tsx')).AdminPage }));
+
+function isAdminRoute(pathname: string): boolean {
+  return pathname === '/khuljasimsim' || pathname.startsWith('/khuljasimsim/');
+}
+
+export default function App() {
+  const [pathname, setPathname] = useState(() =>
+    typeof window !== 'undefined' ? window.location.pathname : '/'
+  );
+
+  useEffect(() => {
+    const onPop = () => setPathname(window.location.pathname);
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  const navigate = useCallback(
+    (path: string, opts?: { replace?: boolean; resetStack?: boolean }) => {
+      if (typeof window !== 'undefined') {
+        const target = path === '/chats' ? '/' : path;
+        if (opts?.replace) {
+          window.history.replaceState({}, '', target);
+        } else if (window.location.pathname !== target) {
+          window.history.pushState({}, '', target);
+        }
+        setPathname(target.split('?')[0]);
+      }
+    },
+    []
+  );
+
+  const onBooksNavigate = useCallback(
+    (_path: string, _opts?: { replace?: boolean; resetStack?: boolean }) => {
+      if (typeof window !== 'undefined' && isBooksPath()) {
+        window.history.replaceState({}, '', '/');
+        setPathname('/');
+      }
+    },
+    []
+  );
+
+  const fallback = (
+    <div className="min-h-[100dvh] bg-[#F2F2F7] dark:bg-[#081019] oled:bg-black" />
+  );
+
+  if (isAdminRoute(pathname)) {
+    return (
+      <Suspense fallback={fallback}>
+        <AdminPage onBackToLibrary={() => navigate('/', { replace: false })} />
+      </Suspense>
+    );
+  }
+
+  return (
+    <Suspense fallback={fallback}>
+      <BooksPage onNavigate={onBooksNavigate} />
+    </Suspense>
+  );
+}
