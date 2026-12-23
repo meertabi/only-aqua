@@ -13,6 +13,7 @@ import { createBooksRouter } from './server/books.ts';
 import { createBookShopRouter } from './server/bookShop.ts';
 import { createUserAuthRouter } from './server/userAuth.ts';
 import { createAdminAuthRouter } from './server/adminAuth.ts';
+import { createGeminiToolsRouter } from './server/geminiTools.ts';
 import { db } from './server/db.ts';
 import { BOOKS_ICONS } from './src/lib/books/booksIconsData.ts';
 import { adminAuth } from './src/lib/firebase-admin.ts';
@@ -139,6 +140,7 @@ async function startServer() {
   app.use('/api/books', booksRouter);
   app.use('/books', booksRouter);
   app.use('/api', createBookShopRouter());
+  app.use('/api', createGeminiToolsRouter());
 
   // ---- Frontend: Vite middleware in dev, static dist/ in production ----
   if (!isProd) {

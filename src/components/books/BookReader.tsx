@@ -13,9 +13,11 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowLeft,
   Bookmark,
+  BookText,
   Check,
   ChevronLeft,
   Copy,
+  Languages,
   List,
   Loader2,
   MoreHorizontal,
@@ -55,6 +57,8 @@ import {
   wordAt,
 } from '../../lib/books/touchSelect.ts';
 import ImageZoom, { type ZoomPicture } from './ImageZoom.tsx';
+import { ReaderLookupSheet, ReaderTranslateSheet } from './ReaderSheets.tsx';
+import { extractLookupWord } from '../../lib/books/textTools.ts';
 import {
   FONTS,
   HIGHLIGHT_HEX,
@@ -151,7 +155,7 @@ export default function BookReader({ uid, book, coverUrl, originRect, onClose, s
   const theme = useMemo(() => resolveTheme(prefs, appDark), [prefs, appDark]);
   const [phase, setPhase] = useState<'loading' | 'ready' | 'error'>('loading');
   const [errorMsg, setErrorMsg] = useState('');
-  const [chrome, setChrome] = useState(true);
+  const [chrome, setChrome] = useState(false);
   const [loc, setLoc] = useState<Loc | null>(null);
   const [toc, setToc] = useState<TocItem[]>([]);
   const [fixed, setFixed] = useState(false);
@@ -160,8 +164,23 @@ export default function BookReader({ uid, book, coverUrl, originRect, onClose, s
   const [notesVersion, setNotesVersion] = useState(0);
   const [sel, setSel] = useState<SelState | null>(null);
   const [noteFor, setNoteFor] = useState<{ id: string; text: string } | null>(null);
+  const [lookupWord, setLookupWord] = useState<string | null>(null);
+  const [translateText, setTranslateText] = useState<string | null>(null);
   const [scrub, setScrub] = useState<number | null>(null);
   const [backTo, setBackTo] = useState<number | null>(null);
+  const lastNavCfiRef = useRef<string | null>(null);
+  const lastPointerPressRef = useRef<{ at: number; holdMs: number; type: string; moved: boolean; x: number; y: number }>({
+    at: 0,
+    holdMs: 0,
+    type: '',
+    moved: false,
+    x: 0,
+    y: 0,
+  });
+  const lookupOpenRef = useRef(false);
+  lookupOpenRef.current = Boolean(lookupWord);
+  const translateOpenRef = useRef(false);
+  translateOpenRef.current = Boolean(translateText);
   const [query, setQuery] = useState('');
   const [searching, setSearching] = useState(false);
   const [searchProgress, setSearchProgress] = useState(0);
@@ -585,7 +604,7 @@ export default function BookReader({ uid, book, coverUrl, originRect, onClose, s
 
     const selTimers = new WeakMap<Document, number>();
     const touchSelectCleanups: Array<() => void> = [];
-    const checkSelection = (doc: Document) => {
+    const checkSelection = (doc: Document, fromPointerUp = false) => {
       if (ownSel) return; // R50: iOS uses our own selection (touchSelect.ts)
       const prev = selTimers.get(doc);
       if (prev) window.clearTimeout(prev);
@@ -599,6 +618,12 @@ export default function BookReader({ uid, book, coverUrl, originRect, onClose, s
               setSel((cur) => (cur?.mode === 'new' ? null : cur));
             }
             return;
+          }
+          const press = lastPointerPressRef.current;
+          // Apple Books UX: a quick plain tap on touch must NEVER open the highlight menu.
+          if (press.type === 'touch') {
+            const heldMs = fromPointerUp ? press.holdMs : Date.now() - press.at;
+            if (heldMs < 360 && !press.moved) return;
           }
           const range = s.getRangeAt(0);
           const text = range.toString().trim();
@@ -614,8 +639,9 @@ export default function BookReader({ uid, book, coverUrl, originRect, onClose, s
           const left = (fr?.left ?? 0) + rr.left * scale;
           const top = (fr?.top ?? 0) + rr.top * scale;
           selRangeRef.current = { doc, range: range.cloneRange() };
+          setChrome(false);
           setSel({ mode: 'new', x: left + (rr.width * scale) / 2, y: top, bottom: top + rr.height * scale, text, cfi: '' });
-        }, 260)
+        }, 220)
       );
     };
 
@@ -696,6 +722,10 @@ export default function BookReader({ uid, book, coverUrl, originRect, onClose, s
           }
           locRef.current = next;
           setLoc(next);
+          if (lastNavCfiRef.current && next.cfi && lastNavCfiRef.current !== next.cfi) {
+            setChrome(false);
+          }
+          lastNavCfiRef.current = next.cfi;
           schedulePersist();
           // R50: our own selection stays while the page stays (it only snapped back), goes when the page turns
           if (ownSegRef.current && !handleDrag.current) {
@@ -744,7 +774,40 @@ export default function BookReader({ uid, book, coverUrl, originRect, onClose, s
             );
           }
           let lastPointer = '';
-          doc.addEventListener('pointerdown', (ev: PointerEvent) => (lastPointer = ev.pointerType), true);
+          doc.addEventListener(
+            'pointerdown',
+            (ev: PointerEvent) => {
+              lastPointer = ev.pointerType;
+              lastPointerPressRef.current = {
+                at: Date.now(),
+                holdMs: 0,
+                type: ev.pointerType,
+                moved: false,
+                x: ev.clientX,
+                y: ev.clientY,
+              };
+            },
+            true
+          );
+          doc.addEventListener(
+            'pointermove',
+            (ev: PointerEvent) => {
+              const p = lastPointerPressRef.current;
+              if (p.at && (Math.abs(ev.clientX - p.x) > 10 || Math.abs(ev.clientY - p.y) > 10)) {
+                p.moved = true;
+              }
+            },
+            true
+          );
+          doc.addEventListener(
+            'pointerup',
+            () => {
+              const p = lastPointerPressRef.current;
+              if (p.at) p.holdMs = Date.now() - p.at;
+              checkSelection(doc, true);
+            },
+            true
+          );
           doc.addEventListener('contextmenu', (ev: MouseEvent) => {
             // Moon+ Reader style: long-press a picture (touch) opens it full screen
             if (lastPointer !== 'touch') return;
@@ -792,8 +855,7 @@ export default function BookReader({ uid, book, coverUrl, originRect, onClose, s
           });
           doc.addEventListener('keydown', onKey);
           doc.addEventListener('wheel', onWheel, { passive: true });
-          doc.addEventListener('selectionchange', () => checkSelection(doc));
-          doc.addEventListener('pointerup', () => checkSelection(doc));
+          doc.addEventListener('selectionchange', () => checkSelection(doc, false));
           doc.addEventListener('contextmenu', (ev) => {
             // Desktop: right-click on selected text shows our menu instead of the browser's.
             const s = doc.getSelection();
@@ -829,6 +891,10 @@ export default function BookReader({ uid, book, coverUrl, originRect, onClose, s
           const { value, range } = e.detail as { value: string; range: Range };
           const h = liveHighlights().find((x) => x.cfi === value);
           if (!h) return;
+          // Apple Books UX: only open the highlight menu on a long-press / hold, never a plain short tap.
+          const press = lastPointerPressRef.current;
+          const heldMs = press.holdMs || (press.at ? Date.now() - press.at : 0);
+          if (heldMs < 380 && !press.moved) return;
           annotationHitRef.current = Date.now();
           let x = window.innerWidth / 2;
           let y = window.innerHeight / 3;
@@ -845,6 +911,7 @@ export default function BookReader({ uid, book, coverUrl, originRect, onClose, s
           } catch {
             // keep defaults
           }
+          setChrome(false);
           setSel({ mode: 'edit', x, y, bottom, text: h.text, cfi: h.cfi, id: h.id });
         });
         };
@@ -954,7 +1021,9 @@ export default function BookReader({ uid, book, coverUrl, originRect, onClose, s
 
   // Device / browser Back button
   useBackHandler('books-reader', true, () => {
-    if (panelRef.current) setPanel(null);
+    if (lookupOpenRef.current) setLookupWord(null);
+    else if (translateOpenRef.current) setTranslateText(null);
+    else if (panelRef.current) setPanel(null);
     else void close();
   });
 
@@ -1125,23 +1194,7 @@ export default function BookReader({ uid, book, coverUrl, originRect, onClose, s
         }}
       />
 
-      {/* running head / page number when the controls are hidden */}
-      {phase === 'ready' && (
-        <>
-          <div
-            className={`absolute left-0 right-0 text-center text-[11px] font-semibold tracking-wide pointer-events-none transition-opacity duration-300 truncate px-24 ${chrome ? 'opacity-0' : 'opacity-50'}`}
-            style={{ top: 'calc(env(safe-area-inset-top) + 16px)', color: theme.fg }}
-          >
-            {loc?.chapter || book.title}
-          </div>
-          <div
-            className={`absolute left-0 right-0 text-center text-[11px] font-semibold tabular-nums pointer-events-none transition-opacity duration-300 ${chrome ? 'opacity-0' : 'opacity-50'}`}
-            style={{ bottom: 'calc(env(safe-area-inset-bottom) + 16px)', color: theme.fg }}
-          >
-            {fixed ? loc?.page : loc ? (prefs.scroll || !loc.chapterPages ? `${pct}%` : loc.chapterPage) : ''}
-          </div>
-        </>
-      )}
+      {/* All navigation chrome stays completely hidden while actively reading; tap center to reveal. */}
 
       {/* ---------- top controls ---------- */}
       <div
@@ -1342,6 +1395,17 @@ export default function BookReader({ uid, book, coverUrl, originRect, onClose, s
               void copyText(sel.text);
               setSel(null);
             }}
+            onLookup={(word) => {
+              setSel(null);
+              setChrome(false);
+              setLookupWord(word);
+            }}
+            onTranslate={() => {
+              const text = sel.text;
+              setSel(null);
+              setChrome(false);
+              setTranslateText(text);
+            }}
             onDelete={
               sel.mode === 'edit' && sel.id
                 ? () => {
@@ -1350,6 +1414,33 @@ export default function BookReader({ uid, book, coverUrl, originRect, onClose, s
                   }
                 : undefined
             }
+          />
+        )}
+      </AnimatePresence>
+
+      {/* ---------- Apple Books-style Look Up & Urdu Translation sheets ---------- */}
+      <AnimatePresence>
+        {lookupWord && (
+          <ReaderLookupSheet
+            key={`lookup-${lookupWord}`}
+            word={lookupWord}
+            dark={theme.dark}
+            onClose={() => setLookupWord(null)}
+            onTranslateWord={(w) => {
+              setLookupWord(null);
+              setTranslateText(w);
+            }}
+          />
+        )}
+      </AnimatePresence>
+      <AnimatePresence>
+        {translateText && (
+          <ReaderTranslateSheet
+            key="translate-urdu"
+            text={translateText}
+            dark={theme.dark}
+            onClose={() => setTranslateText(null)}
+            onCopied={() => showToast('Urdu copied', 'success')}
           />
         )}
       </AnimatePresence>
@@ -1848,6 +1939,8 @@ function SelectionMenu({
   onColor,
   onNote,
   onCopy,
+  onLookup,
+  onTranslate,
   onDelete,
 }: {
   sel: SelState;
@@ -1855,52 +1948,80 @@ function SelectionMenu({
   onColor: (c: HighlightColor) => void;
   onNote: () => void;
   onCopy: () => void;
+  onLookup: (word: string) => void;
+  onTranslate: () => void;
   onDelete?: () => void;
 }) {
-  const maxW = Math.max(240, window.innerWidth - 16);
-  const W = Math.min(onDelete ? 372 : 332, maxW);
-  const tight = W < (onDelete ? 364 : 324);
+  const lookupCandidate = extractLookupWord(sel.text);
+  const maxW = Math.max(250, window.innerWidth - 16);
+  const compact = maxW < 420;
+  const W = Math.min(compact ? 344 : 440, maxW);
   const left = Math.max(8, Math.min(window.innerWidth - W - 8, sel.x - W / 2));
-  const above = sel.y > 120;
-  const top = above ? sel.y - 64 : Math.min(window.innerHeight - 80, sel.bottom + 14);
+  const menuH = compact ? 96 : 54;
+  const above = sel.y > menuH + 56;
+  const top = above ? sel.y - menuH - 12 : Math.min(window.innerHeight - menuH - 16, sel.bottom + 14);
   return (
     <motion.div
-      className={`pb-glass absolute rounded-full flex items-center ${tight ? 'gap-1 pl-2 pr-1' : 'gap-1.5 pl-3 pr-1.5'} h-[54px] justify-between`}
-      style={{ left, top, width: W, zIndex: 20 }}
+      className={`pb-glass absolute ${compact ? 'rounded-[22px] flex-col py-2 px-3 gap-1.5' : 'rounded-full h-[54px] px-3 gap-1.5'} flex items-center justify-center`}
+      style={{ left, top, width: W, zIndex: 25 }}
       initial={{ opacity: 0, scale: 0.85, y: above ? 6 : -6 }}
       animate={{ opacity: 1, scale: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.9 }}
       transition={{ type: 'spring', stiffness: 560, damping: 34 }}
       onPointerDown={(e) => e.preventDefault()}
     >
-      {HIGHLIGHT_ORDER.map((c) => (
+      <div className="flex items-center justify-center gap-1.5">
+        {HIGHLIGHT_ORDER.map((c) => (
+          <button
+            key={c}
+            type="button"
+            aria-label={c === 'underline' ? 'Underline' : `Highlight ${c}`}
+            className={`pb-dot pb-press ${current === c ? 'is-on' : ''}`}
+            style={
+              c === 'underline'
+                ? { background: 'transparent', borderBottom: `3px solid ${HIGHLIGHT_HEX.underline}`, borderRadius: 4, width: 22, height: 22 }
+                : { background: HIGHLIGHT_HEX[c] }
+            }
+            onClick={() => onColor(c)}
+          >
+            {c === 'underline' ? <span className="text-[14px] font-bold" style={{ color: 'var(--pb-fg)' }}>U</span> : null}
+          </button>
+        ))}
+      </div>
+      {!compact && <span className="w-px h-6 mx-0.5" style={{ background: 'rgba(127,127,127,.35)' }} />}
+      <div className="flex items-center justify-center gap-0.5">
+        {lookupCandidate && (
+          <button
+            type="button"
+            aria-label="Look Up"
+            title="Look Up"
+            className="pb-press pb-icon-btn !w-9 !h-9 cursor-pointer"
+            onClick={() => onLookup(lookupCandidate)}
+          >
+            <BookText className="w-[17px] h-[17px]" />
+          </button>
+        )}
         <button
-          key={c}
           type="button"
-          aria-label={c === 'underline' ? 'Underline' : `Highlight ${c}`}
-          className={`pb-dot pb-press ${current === c ? 'is-on' : ''}`}
-          style={
-            c === 'underline'
-              ? { background: 'transparent', borderBottom: `3px solid ${HIGHLIGHT_HEX.underline}`, borderRadius: 4, width: 22, height: 22 }
-              : { background: HIGHLIGHT_HEX[c] }
-          }
-          onClick={() => onColor(c)}
+          aria-label="Translate to Urdu"
+          title="Translate to Urdu"
+          className="pb-press pb-icon-btn !w-9 !h-9 cursor-pointer"
+          onClick={onTranslate}
         >
-          {c === 'underline' ? <span className="text-[14px] font-bold" style={{ color: 'var(--pb-fg)' }}>U</span> : null}
+          <Languages className="w-[17px] h-[17px]" />
         </button>
-      ))}
-      <span className="w-px h-6 mx-0.5" style={{ background: 'rgba(127,127,127,.35)' }} />
-      <button type="button" aria-label="Add note" className="pb-press pb-icon-btn !w-10 !h-10" onClick={onNote}>
-        <StickyNote className="w-[18px] h-[18px]" />
-      </button>
-      <button type="button" aria-label="Copy" className="pb-press pb-icon-btn !w-10 !h-10" onClick={onCopy}>
-        <Copy className="w-[18px] h-[18px]" />
-      </button>
-      {onDelete && (
-        <button type="button" aria-label="Delete highlight" className="pb-press pb-icon-btn !w-10 !h-10" onClick={onDelete}>
-          <Trash2 className="w-[18px] h-[18px]" style={{ color: '#FF453A' }} />
+        <button type="button" aria-label="Add note" title="Add note" className="pb-press pb-icon-btn !w-9 !h-9 cursor-pointer" onClick={onNote}>
+          <StickyNote className="w-[17px] h-[17px]" />
         </button>
-      )}
+        <button type="button" aria-label="Copy" title="Copy" className="pb-press pb-icon-btn !w-9 !h-9 cursor-pointer" onClick={onCopy}>
+          <Copy className="w-[17px] h-[17px]" />
+        </button>
+        {onDelete && (
+          <button type="button" aria-label="Delete highlight" title="Delete highlight" className="pb-press pb-icon-btn !w-9 !h-9 cursor-pointer" onClick={onDelete}>
+            <Trash2 className="w-[17px] h-[17px]" style={{ color: '#FF453A' }} />
+          </button>
+        )}
+      </div>
     </motion.div>
   );
 }

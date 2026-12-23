@@ -4,7 +4,7 @@
  * Books stay on this device in IndexedDB while reading progress syncs to Cloud SQL.
  */
 import { type FormEvent, Suspense, lazy, useEffect, useState } from 'react';
-import { Loader2 } from 'lucide-react';
+import { Loader2, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.tsx';
 import {
   applyBooksAppIdentity,
@@ -17,11 +17,12 @@ const P2PBooks = lazy(() => import('../components/books/P2PBooks.tsx'));
 
 interface Props {
   onNavigate: (path: string, opts?: { replace?: boolean; resetStack?: boolean }) => void;
+  onOpenAdmin?: () => void;
   addToHome?: boolean;
   openStoreBookId?: string | null;
 }
 
-export function BooksPage({ onNavigate, addToHome = false, openStoreBookId = null }: Props) {
+export function BooksPage({ onNavigate, onOpenAdmin, addToHome = false, openStoreBookId = null }: Props) {
   const {
     user,
     loading,
@@ -70,8 +71,19 @@ export function BooksPage({ onNavigate, addToHome = false, openStoreBookId = nul
 
     return (
       <div className="min-h-[100dvh] relative flex flex-col items-center justify-center p-6 bg-[#F2F2F7] dark:bg-[#081019] oled:bg-black text-slate-900 dark:text-white overflow-y-auto">
-        <div className="fixed top-4 right-4 z-20">
+        <div className="fixed top-4 right-4 z-20 flex items-center gap-2">
           <ThemeSwitcherButton />
+          {onOpenAdmin && (
+            <button
+              type="button"
+              onClick={onOpenAdmin}
+              aria-label="Admin Panel"
+              title="Admin Panel"
+              className="pb-glass pb-icon-btn pb-press cursor-pointer"
+            >
+              <ShieldCheck className="w-[18px] h-[18px]" />
+            </button>
+          )}
         </div>
 
         <div className="w-full max-w-[390px] rounded-3xl bg-white dark:bg-[#111927] oled:bg-[#0c0c0e] border border-slate-200/80 dark:border-white/10 shadow-xl p-7">
@@ -216,6 +228,7 @@ export function BooksPage({ onNavigate, addToHome = false, openStoreBookId = nul
       <P2PBooks
         userId={uid}
         onClose={close}
+        onOpenAdmin={onOpenAdmin}
         standalone
         startWithAddToHome={addToHome && !isBooksAppLaunch()}
         initialStoreBookId={openStoreBookId}

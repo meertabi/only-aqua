@@ -4,9 +4,9 @@
  * otherwise against the scrypt-hashed admin_credentials row in Cloud SQL / SQLite.
  */
 import express from 'express';
-import { eq } from 'drizzle-orm';
+import { eq, or, sql } from 'drizzle-orm';
 import { pgDb } from '../src/db/index.ts';
-import { adminCredentials } from '../src/db/schema.ts';
+import { adminCredentials, adminRoles, profiles } from '../src/db/schema.ts';
 import { db as sqliteDb } from './db.ts';
 import {
   clearAdminSessionCookie,
@@ -53,6 +53,74 @@ async function loadStoredAdminCredentials(): Promise<{
   };
 }
 
+async function loadDelegatedAdminByEmail(emailLower: string): Promise<{
+  email: string;
+  role: string;
+  passwordHash: string;
+} | null> {
+  if (pgDb) {
+    try {
+      const rows = await pgDb
+        .select({
+          contactEmail: profiles.contactEmail,
+          username: profiles.username,
+          passwordHash: profiles.passwordHash,
+          accountStatus: profiles.accountStatus,
+          role: adminRoles.role,
+        })
+        .from(adminRoles)
+        .innerJoin(profiles, eq(adminRoles.userId, profiles.id))
+        .where(
+          or(
+            sql`LOWER(COALESCE(${profiles.contactEmail}, '')) = ${emailLower}`,
+            eq(profiles.usernameLower, emailLower)
+          )
+        )
+        .limit(1);
+      const row = rows[0];
+      if (row && row.accountStatus === 'active' && row.passwordHash) {
+        return {
+          email: row.contactEmail || row.username,
+          role: row.role || 'admin',
+          passwordHash: row.passwordHash,
+        };
+      }
+    } catch (err) {
+      console.warn('Cloud SQL admin_roles lookup failed, checking local cache:', err);
+    }
+  }
+
+  try {
+    const local = sqliteDb
+      .prepare(
+        `SELECT p.contact_email, p.username, p.password_hash, p.account_status, r.role
+         FROM admin_roles r
+         INNER JOIN profiles p ON r.user_id = p.id
+         WHERE LOWER(COALESCE(p.contact_email, '')) = ? OR p.username_lower = ?
+         LIMIT 1`
+      )
+      .get(emailLower, emailLower) as
+      | {
+          contact_email: string | null;
+          username: string;
+          password_hash: string;
+          account_status: string;
+          role: string;
+        }
+      | undefined;
+    if (local && local.account_status === 'active' && local.password_hash) {
+      return {
+        email: local.contact_email || local.username,
+        role: local.role || 'admin',
+        passwordHash: local.password_hash,
+      };
+    }
+  } catch {
+    // admin_roles table may not exist in older local sqlite snapshot
+  }
+  return null;
+}
+
 export function createAdminAuthRouter() {
   const router = express.Router();
   const loginLimiter = createLimiter({ name: 'admin_login', capacity: 8, refillPerSec: 0.1 });
@@ -77,6 +145,7 @@ export function createAdminAuthRouter() {
       const envPassword = process.env['ADMIN_PASSWORD'];
 
       let authenticatedEmail: string | null = null;
+      let authenticatedRole = 'super_admin';
 
       if (envEmail && envPassword) {
         if (timingSafeEqualStr(email, envEmail) && timingSafeEqualStr(password, envPassword)) {
@@ -93,16 +162,27 @@ export function createAdminAuthRouter() {
       }
 
       if (!authenticatedEmail) {
+        const delegated = await loadDelegatedAdminByEmail(email);
+        if (delegated) {
+          const ok = await verifyPassword(password, delegated.passwordHash);
+          if (ok) {
+            authenticatedEmail = delegated.email;
+            authenticatedRole = delegated.role;
+          }
+        }
+      }
+
+      if (!authenticatedEmail) {
         res.status(401).json({ error: 'Invalid admin email or password.' });
         return;
       }
 
-      const token = signAdminToken(authenticatedEmail, 'super_admin');
+      const token = signAdminToken(authenticatedEmail, authenticatedRole);
       setAdminSessionCookie(req, res, token);
 
       res.json({
         email: authenticatedEmail,
-        role: 'super_admin',
+        role: authenticatedRole,
         token,
         b2Configured: isB2Configured(),
       });

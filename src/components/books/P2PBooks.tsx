@@ -71,12 +71,15 @@ import BookReader from './BookReader.tsx';
 import AddToHomeSheet from './AddToHomeSheet.tsx';
 import { StoreDetail, StoreHome, useBookStore } from './BookStoreView.tsx';
 import { ThemeSwitcherButton } from './ThemeSwitcherButton.tsx';
+import { ShieldCheck } from 'lucide-react';
 import type { StoreBook } from '../../lib/books/storeClient.ts';
 import './books.css';
 
 interface Props {
   userId: string;
   onClose: () => void;
+  /** smoothly open the /khuljasimsim Admin Panel */
+  onOpenAdmin?: () => void;
   /** opened as its own page (/books, e.g. from the home-screen icon) instead of over the chats */
   standalone?: boolean;
   /** open the "Add to Home Screen" sheet right away */
@@ -124,6 +127,7 @@ function Cover({ book, url, className = '' }: { book: LocalBook; url: string | n
 export default function P2PBooks({
   userId,
   onClose,
+  onOpenAdmin,
   standalone = false,
   startWithAddToHome = false,
   initialStoreBookId = null,
@@ -617,6 +621,17 @@ export default function P2PBooks({
         )}
         <div className="flex items-center gap-2">
           <ThemeSwitcherButton />
+          {onOpenAdmin && (
+            <button
+              type="button"
+              onClick={onOpenAdmin}
+              aria-label="Admin Panel"
+              title="Admin Panel"
+              className="pb-glass pb-icon-btn pb-press cursor-pointer"
+            >
+              <ShieldCheck className="w-[18px] h-[18px]" />
+            </button>
+          )}
           {showAddHome && !syncing && !importing && (
             <button
               type="button"
